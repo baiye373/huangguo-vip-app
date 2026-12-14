@@ -21,12 +21,39 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
           channel: stable
+          cache: true
+
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          cat > "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/central-mirror.gradle" <<'EOF'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+          def configureMirror = { repositories ->
+              repositories.withType(MavenArtifactRepository).matching {
+                  it.name == 'MavenRepo' || it.url?.host == 'repo.maven.apache.org'
+              }.configureEach {
+                  url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+              }
+          }
+          gradle.beforeSettings { settings ->
+              configureMirror(settings.pluginManagement.repositories)
+              configureMirror(settings.buildscript.repositories)
+          }
+          gradle.settingsEvaluated { settings ->
+              configureMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          gradle.beforeProject { project ->
+              configureMirror(project.buildscript.repositories)
+              configureMirror(project.repositories)
+          }
+          EOF
 
       - name: Install dependencies
         run: flutter pub get
@@ -39,3 +66,4 @@ jobs:
         with:
           name: Android-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
