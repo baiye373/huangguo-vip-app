@@ -36,10 +36,10 @@ jobs:
           cat > "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/central-mirror.gradle" <<'EOF'
           import org.gradle.api.artifacts.repositories.MavenArtifactRepository
           def configureMirror = { repositories ->
-              repositories.withType(MavenArtifactRepository).matching {
-                  it.name == 'MavenRepo' || it.url?.host == 'repo.maven.apache.org'
-              }.configureEach {
-                  url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+              repositories.withType(MavenArtifactRepository).all { repo ->
+                  if (repo.name == 'MavenRepo' || repo.getUrl()?.host == 'repo.maven.apache.org') {
+                      repo.setUrl(new URI('https://maven-central.storage-download.googleapis.com/maven2/'))
+                  }
               }
           }
           gradle.beforeSettings { settings ->
